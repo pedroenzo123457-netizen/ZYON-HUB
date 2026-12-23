@@ -1,7 +1,6 @@
-  
--- ZYON HUB | MENU + PLAYER VISUALS
--- LocalScript em StarterPlayerScripts
--- Para experiências próprias no Roblox Studio.
+--// ZYON HUB | MENU + PLAYER VISUALS
+--// LocalScript em StarterPlayer > StarterPlayerScripts
+--// Uso em experiência própria no Roblox Studio
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -30,7 +29,6 @@ local function getColor()
     return Colors[Settings.ColorIndex]
 end
 
--- GUI
 local gui = Instance.new("ScreenGui")
 gui.Name = "ZyonHub"
 gui.ResetOnSpawn = false
@@ -115,6 +113,7 @@ local function makeButton(label, callback)
     local b = Instance.new("TextButton")
     b.Size = UDim2.new(1, -4, 0, 40)
     b.BackgroundColor3 = Color3.fromRGB(35, 41, 57)
+    b.Text = label
     b.TextColor3 = Color3.new(1, 1, 1)
     b.TextSize = 14
     b.Font = Enum.Font.GothamSemibold
@@ -128,6 +127,7 @@ local buttons = {}
 
 local function refresh()
     local c = getColor()
+
     border.Color = c
     openStroke.Color = c
     open.TextColor3 = c
@@ -156,12 +156,12 @@ makeButton("Mudar cor", function()
     refresh()
 end)
 
--- Menu: botão e atalho Z
 local function toggleMenu()
     main.Visible = not main.Visible
 end
 
 open.MouseButton1Click:Connect(toggleMenu)
+
 close.MouseButton1Click:Connect(function()
     main.Visible = false
 end)
@@ -188,6 +188,7 @@ end)
 UIS.InputChanged:Connect(function(input)
     if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
         local delta = input.Position - dragStart
+
         main.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
@@ -203,29 +204,35 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
--- VISUAIS DOS PERSONAGENS NA EXPERIÊNCIA PRÓPRIA
+-- Visuais de teste na experiência própria
 local tracked = {}
 
 local function removeVisual(player)
     local data = tracked[player]
     if not data then return end
 
-    if data.highlight then data.highlight:Destroy() end
-    if data.billboard then data.billboard:Destroy() end
+    if data.highlight then
+        data.highlight:Destroy()
+    end
+
+    if data.billboard then
+        data.billboard:Destroy()
+    end
 
     tracked[player] = nil
 end
 
 local function createVisual(player, character)
     if player == LP then return end
+
     removeVisual(player)
 
     local root = character:WaitForChild("HumanoidRootPart", 10)
-    if not root then return end
+    if not root or not character.Parent then return end
 
     local highlight = Instance.new("Highlight")
     highlight.Adornee = character
-    highlight.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+    highlight.DepthMode = Enum.HighlightDepthMode.Occluded
     highlight.FillTransparency = 0.8
     highlight.OutlineTransparency = 0
     highlight.Parent = character
@@ -234,7 +241,7 @@ local function createVisual(player, character)
     billboard.Adornee = root
     billboard.Size = UDim2.fromOffset(130, 65)
     billboard.StudsOffset = Vector3.new(0, 3, 0)
-    billboard.AlwaysOnTop = true
+    billboard.AlwaysOnTop = false
     billboard.Parent = gui
 
     local name = Instance.new("TextLabel")
