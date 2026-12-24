@@ -1,7 +1,6 @@
-
---// ZYON HUB | INTERFACE V2
+--// ZYON HUB V3 | INTERFACE
 --// LocalScript em StarterPlayer > StarterPlayerScripts
---// Interface para experiência própria no Roblox Studio
+--// Interface e controles para experiência própria no Roblox Studio
 
 local Players = game:GetService("Players")
 local UIS = game:GetService("UserInputService")
@@ -10,6 +9,7 @@ local LP = Players.LocalPlayer
 local PlayerGui = LP:WaitForChild("PlayerGui")
 
 local Settings = {
+    Enabled = true,
     Box = true,
     Name = true,
     Distance = true,
@@ -18,287 +18,303 @@ local Settings = {
 }
 
 local Themes = {
-    Color3.fromRGB(0, 170, 255),
-    Color3.fromRGB(0, 220, 120),
-    Color3.fromRGB(255, 70, 90),
-    Color3.fromRGB(190, 90, 255),
-    Color3.fromRGB(255, 200, 40)
+    {Name = "Azul", Color = Color3.fromRGB(35, 125, 255)},
+    {Name = "Roxo", Color = Color3.fromRGB(155, 75, 255)},
+    {Name = "Verde", Color = Color3.fromRGB(35, 200, 120)},
+    {Name = "Vermelho", Color = Color3.fromRGB(235, 65, 65)},
+    {Name = "Amarelo", Color = Color3.fromRGB(245, 190, 45)}
 }
 
-local function theme()
-    return Themes[Settings.MenuColor]
+local oldGui = PlayerGui:FindFirstChild("ZyonHub")
+if oldGui then
+    oldGui:Destroy()
 end
 
--- GUI
-local gui = Instance.new("ScreenGui")
-gui.Name = "ZyonHub"
-gui.ResetOnSpawn = false
-gui.Parent = PlayerGui
+local Gui = Instance.new("ScreenGui")
+Gui.Name = "ZyonHub"
+Gui.ResetOnSpawn = false
+Gui.Parent = PlayerGui
 
-local main = Instance.new("Frame")
-main.Name = "Main"
-main.Size = UDim2.fromOffset(440, 420)
-main.Position = UDim2.new(0.5, -220, 0.5, -210)
-main.BackgroundColor3 = Color3.fromRGB(17, 20, 30)
-main.BorderSizePixel = 0
-main.Visible = false
-main.Parent = gui
+local function create(class, props, parent)
+    local obj = Instance.new(class)
+    for key, value in pairs(props) do
+        obj[key] = value
+    end
+    obj.Parent = parent
+    return obj
+end
 
-Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+local Main = create("Frame", {
+    Size = UDim2.fromOffset(440, 420),
+    Position = UDim2.new(0.5, -220, 0.5, -210),
+    BackgroundColor3 = Color3.fromRGB(18, 20, 27),
+    BorderSizePixel = 0,
+    Visible = true
+}, Gui)
 
-local border = Instance.new("UIStroke")
-border.Color = theme()
-border.Thickness = 2
-border.Parent = main
+create("UICorner", {CornerRadius = UDim.new(0, 10)}, Main)
 
--- Botão flutuante
-local open = Instance.new("TextButton")
-open.Size = UDim2.fromOffset(52, 52)
-open.Position = UDim2.new(0, 20, 0.5, -26)
-open.BackgroundColor3 = Color3.fromRGB(20, 24, 35)
-open.Text = "Z"
-open.TextColor3 = theme()
-open.TextSize = 25
-open.Font = Enum.Font.GothamBold
-open.Parent = gui
+local Border = create("UIStroke", {
+    Color = Themes[1].Color,
+    Thickness = 1.5
+}, Main)
 
-Instance.new("UICorner", open).CornerRadius = UDim.new(1, 0)
+local Header = create("Frame", {
+    Size = UDim2.new(1, 0, 0, 48),
+    BackgroundColor3 = Color3.fromRGB(25, 28, 37),
+    BorderSizePixel = 0
+}, Main)
 
-local openStroke = Instance.new("UIStroke")
-openStroke.Color = theme()
-openStroke.Thickness = 2
-openStroke.Parent = open
+create("UICorner", {CornerRadius = UDim.new(0, 10)}, Header)
 
--- Cabeçalho
-local header = Instance.new("Frame")
-header.Size = UDim2.new(1, 0, 0, 55)
-header.BackgroundColor3 = Color3.fromRGB(25, 30, 44)
-header.BorderSizePixel = 0
-header.Parent = main
+local Title = create("TextLabel", {
+    Size = UDim2.new(1, -100, 1, 0),
+    Position = UDim2.fromOffset(15, 0),
+    BackgroundTransparency = 1,
+    Text = "ZYON HUB",
+    TextColor3 = Themes[1].Color,
+    TextSize = 20,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, Header)
 
-local title = Instance.new("TextLabel")
-title.Size = UDim2.new(1, -60, 1, 0)
-title.Position = UDim2.fromOffset(15, 0)
-title.BackgroundTransparency = 1
-title.Text = "ZYON HUB"
-title.TextColor3 = theme()
-title.TextSize = 23
-title.Font = Enum.Font.GothamBold
-title.TextXAlignment = Enum.TextXAlignment.Left
-title.Parent = header
+local Close = create("TextButton", {
+    Size = UDim2.fromOffset(35, 30),
+    Position = UDim2.new(1, -43, 0, 9),
+    BackgroundColor3 = Color3.fromRGB(190, 55, 55),
+    Text = "X",
+    TextColor3 = Color3.new(1, 1, 1),
+    TextSize = 16,
+    Font = Enum.Font.GothamBold
+}, Header)
 
-local close = Instance.new("TextButton")
-close.Size = UDim2.fromOffset(36, 36)
-close.Position = UDim2.new(1, -45, 0, 9)
-close.BackgroundColor3 = Color3.fromRGB(150, 45, 55)
-close.Text = "X"
-close.TextColor3 = Color3.new(1, 1, 1)
-close.Font = Enum.Font.GothamBold
-close.TextSize = 16
-close.Parent = header
+create("UICorner", {CornerRadius = UDim.new(0, 6)}, Close)
 
-Instance.new("UICorner", close).CornerRadius = UDim.new(0, 7)
+local Sidebar = create("Frame", {
+    Size = UDim2.new(0, 115, 1, -60),
+    Position = UDim2.fromOffset(10, 55),
+    BackgroundColor3 = Color3.fromRGB(24, 27, 35),
+    BorderSizePixel = 0
+}, Main)
 
--- Navegação lateral
-local sidebar = Instance.new("Frame")
-sidebar.Position = UDim2.fromOffset(10, 65)
-sidebar.Size = UDim2.new(0, 115, 1, -75)
-sidebar.BackgroundColor3 = Color3.fromRGB(23, 28, 41)
-sidebar.BorderSizePixel = 0
-sidebar.Parent = main
+create("UICorner", {CornerRadius = UDim.new(0, 8)}, Sidebar)
 
-Instance.new("UICorner", sidebar).CornerRadius = UDim.new(0, 8)
+local Content = create("Frame", {
+    Size = UDim2.new(1, -145, 1, -65),
+    Position = UDim2.fromOffset(135, 55),
+    BackgroundTransparency = 1
+}, Main)
 
-local sideLayout = Instance.new("UIListLayout")
-sideLayout.Padding = UDim.new(0, 8)
-sideLayout.HorizontalAlignment = Enum.HorizontalAlignment.Center
-sideLayout.Parent = sidebar
+local Pages = {}
 
-local sidePadding = Instance.new("UIPadding")
-sidePadding.PaddingTop = UDim.new(0, 12)
-sidePadding.Parent = sidebar
+for _, name in ipairs({"ESP", "TEMA", "CONFIG"}) do
+    local page = create("ScrollingFrame", {
+        Name = name,
+        Size = UDim2.fromScale(1, 1),
+        BackgroundTransparency = 1,
+        BorderSizePixel = 0,
+        ScrollBarThickness = 3,
+        CanvasSize = UDim2.new(0, 0, 0, 0),
+        Visible = false
+    }, Content)
 
--- Área de conteúdo
-local content = Instance.new("Frame")
-content.Position = UDim2.fromOffset(135, 65)
-content.Size = UDim2.new(1, -145, 1, -75)
-content.BackgroundTransparency = 1
-content.Parent = main
-
-local pages = {}
-local currentPage
-
-local function createPage(name)
-    local page = Instance.new("ScrollingFrame")
-    page.Name = name
-    page.Size = UDim2.fromScale(1, 1)
-    page.BackgroundTransparency = 1
-    page.BorderSizePixel = 0
-    page.ScrollBarThickness = 4
-    page.CanvasSize = UDim2.new(0, 0, 0, 0)
-    page.Visible = false
-    page.Parent = content
-
-    local layout = Instance.new("UIListLayout")
-    layout.Padding = UDim.new(0, 9)
-    layout.Parent = page
+    local layout = create("UIListLayout", {
+        Padding = UDim.new(0, 9),
+        SortOrder = Enum.SortOrder.LayoutOrder
+    }, page)
 
     layout:GetPropertyChangedSignal("AbsoluteContentSize"):Connect(function()
-        page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 12)
+        page.CanvasSize = UDim2.new(0, 0, 0, layout.AbsoluteContentSize.Y + 10)
     end)
 
-    pages[name] = page
-    return page
+    Pages[name] = page
+end
+
+local function showPage(name)
+    for pageName, page in pairs(Pages) do
+        page.Visible = pageName == name
+    end
 end
 
 local function makeButton(parent, text, callback)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -8, 0, 42)
-    button.BackgroundColor3 = Color3.fromRGB(35, 41, 57)
-    button.Text = text
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 14
-    button.Font = Enum.Font.GothamSemibold
-    button.Parent = parent
+    local button = create("TextButton", {
+        Size = UDim2.new(1, -10, 0, 40),
+        BackgroundColor3 = Color3.fromRGB(35, 39, 50),
+        Text = text,
+        TextColor3 = Color3.fromRGB(240, 240, 245),
+        TextSize = 13,
+        Font = Enum.Font.GothamSemibold,
+        AutoButtonColor = true
+    }, parent)
 
-    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 7)
+    create("UICorner", {CornerRadius = UDim.new(0, 7)}, button)
 
     button.MouseButton1Click:Connect(callback)
     return button
 end
 
-local function showPage(name)
-    currentPage = name
+local function makeToggle(parent, setting, label)
+    local button
 
-    for pageName, page in pairs(pages) do
-        page.Visible = pageName == name
+    local function refresh()
+        button.Text = label .. "  [" .. (Settings[setting] and "ON" or "OFF") .. "]"
+        button.BackgroundColor3 = Settings[setting]
+            and Color3.fromRGB(35, 90, 65)
+            or Color3.fromRGB(55, 40, 45)
     end
+
+    button = makeButton(parent, "", function()
+        Settings[setting] = not Settings[setting]
+        refresh()
+    end)
+
+    refresh()
+    return button
 end
 
-local function makeTab(name, icon)
-    local button = Instance.new("TextButton")
-    button.Size = UDim2.new(1, -12, 0, 42)
-    button.BackgroundColor3 = Color3.fromRGB(35, 41, 57)
-    button.Text = icon .. "  " .. name
-    button.TextColor3 = Color3.new(1, 1, 1)
-    button.TextSize = 13
-    button.Font = Enum.Font.GothamBold
-    button.Parent = sidebar
+--// ABA ESP
 
-    Instance.new("UICorner", button).CornerRadius = UDim.new(0, 7)
+local ESPPage = Pages.ESP
+
+create("TextLabel", {
+    Size = UDim2.new(1, -10, 0, 35),
+    BackgroundTransparency = 1,
+    Text = "CONTROLES ESP",
+    TextColor3 = Themes[1].Color,
+    TextSize = 17,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, ESPPage)
+
+makeToggle(ESPPage, "Enabled", "ESP Geral (Enabled)")
+makeToggle(ESPPage, "Box", "Box ESP")
+makeToggle(ESPPage, "Name", "Nome")
+makeToggle(ESPPage, "Distance", "Distância")
+makeToggle(ESPPage, "Highlight", "Highlight")
+
+--// ABA TEMA
+
+local ThemePage = Pages.TEMA
+
+create("TextLabel", {
+    Size = UDim2.new(1, -10, 0, 35),
+    BackgroundTransparency = 1,
+    Text = "CORES DO MENU",
+    TextColor3 = Themes[1].Color,
+    TextSize = 17,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, ThemePage)
+
+for index, theme in ipairs(Themes) do
+    makeButton(ThemePage, theme.Name, function()
+        Settings.MenuColor = index
+
+        Border.Color = theme.Color
+        Title.TextColor3 = theme.Color
+
+        for _, page in pairs(Pages) do
+            for _, child in ipairs(page:GetChildren()) do
+                if child:IsA("TextLabel") then
+                    child.TextColor3 = theme.Color
+                end
+            end
+        end
+    end)
+end
+
+--// ABA CONFIG
+
+local ConfigPage = Pages.CONFIG
+
+create("TextLabel", {
+    Size = UDim2.new(1, -10, 0, 35),
+    BackgroundTransparency = 1,
+    Text = "CONFIGURAÇÕES",
+    TextColor3 = Themes[1].Color,
+    TextSize = 17,
+    Font = Enum.Font.GothamBold,
+    TextXAlignment = Enum.TextXAlignment.Left
+}, ConfigPage)
+
+makeButton(ConfigPage, "Fechar menu", function()
+    Main.Visible = false
+end)
+
+makeButton(ConfigPage, "Restaurar tema azul", function()
+    Settings.MenuColor = 1
+    Border.Color = Themes[1].Color
+    Title.TextColor3 = Themes[1].Color
+end)
+
+--// BOTÕES LATERAIS
+
+for index, name in ipairs({"ESP", "TEMA", "CONFIG"}) do
+    local button = create("TextButton", {
+        Size = UDim2.new(1, -10, 0, 38),
+        Position = UDim2.fromOffset(5, 8 + ((index - 1) * 47)),
+        BackgroundColor3 = Color3.fromRGB(37, 42, 54),
+        Text = name,
+        TextColor3 = Color3.new(1, 1, 1),
+        TextSize = 13,
+        Font = Enum.Font.GothamBold
+    }, Sidebar)
+
+    create("UICorner", {CornerRadius = UDim.new(0, 6)}, button)
 
     button.MouseButton1Click:Connect(function()
         showPage(name)
     end)
 end
 
--- Páginas
-local espPage = createPage("ESP")
-local themePage = createPage("TEMA")
-local configPage = createPage("CONFIG")
+--// BOTÃO FLUTUANTE Z
 
-makeTab("ESP", "◉")
-makeTab("TEMA", "◈")
-makeTab("CONFIG", "⚙")
+local Floating = create("TextButton", {
+    Size = UDim2.fromOffset(45, 45),
+    Position = UDim2.new(0, 20, 0.5, -22),
+    BackgroundColor3 = Color3.fromRGB(25, 28, 37),
+    Text = "Z",
+    TextColor3 = Themes[1].Color,
+    TextSize = 22,
+    Font = Enum.Font.GothamBold
+}, Gui)
 
--- ESP: controles de interface para seu projeto
-local espTitle = Instance.new("TextLabel")
-espTitle.Size = UDim2.new(1, -8, 0, 32)
-espTitle.BackgroundTransparency = 1
-espTitle.Text = "VISUALIZAÇÃO"
-espTitle.TextColor3 = theme()
-espTitle.TextSize = 17
-espTitle.Font = Enum.Font.GothamBold
-espTitle.TextXAlignment = Enum.TextXAlignment.Left
-espTitle.Parent = espPage
+create("UICorner", {CornerRadius = UDim.new(1, 0)}, Floating)
 
-local function addVisualToggle(label, key)
-    makeButton(espPage, label .. ": " .. (Settings[key] and "ON" or "OFF"), function()
-        Settings[key] = not Settings[key]
-    end)
-end
+local FloatingBorder = create("UIStroke", {
+    Color = Themes[1].Color,
+    Thickness = 1.5
+}, Floating)
 
-addVisualToggle("Box", "Box")
-addVisualToggle("Nome", "Name")
-addVisualToggle("Distância", "Distance")
-addVisualToggle("Highlight", "Highlight")
-
--- Tema: altera somente a interface
-local themeTitle = Instance.new("TextLabel")
-themeTitle.Size = UDim2.new(1, -8, 0, 32)
-themeTitle.BackgroundTransparency = 1
-themeTitle.Text = "COR DO PAINEL"
-themeTitle.TextColor3 = theme()
-themeTitle.TextSize = 17
-themeTitle.Font = Enum.Font.GothamBold
-themeTitle.TextXAlignment = Enum.TextXAlignment.Left
-themeTitle.Parent = themePage
-
-local function updateTheme()
-    border.Color = theme()
-    openStroke.Color = theme()
-    open.TextColor3 = theme()
-    title.TextColor3 = theme()
-    espTitle.TextColor3 = theme()
-    themeTitle.TextColor3 = theme()
-end
-
-local themeNames = {"Azul", "Verde", "Vermelho", "Roxo", "Amarelo"}
-
-for index, name in ipairs(themeNames) do
-    makeButton(themePage, name, function()
-        Settings.MenuColor = index
-        updateTheme()
-    end)
-end
-
--- Configurações gerais
-local configTitle = Instance.new("TextLabel")
-configTitle.Size = UDim2.new(1, -8, 0, 32)
-configTitle.BackgroundTransparency = 1
-configTitle.Text = "CONFIGURAÇÕES"
-configTitle.TextColor3 = theme()
-configTitle.TextSize = 17
-configTitle.Font = Enum.Font.GothamBold
-configTitle.TextXAlignment = Enum.TextXAlignment.Left
-configTitle.Parent = configPage
-
-makeButton(configPage, "Fechar painel", function()
-    main.Visible = false
+Floating.MouseButton1Click:Connect(function()
+    Main.Visible = not Main.Visible
 end)
 
-makeButton(configPage, "Restaurar tema azul", function()
-    Settings.MenuColor = 1
-    updateTheme()
+Close.MouseButton1Click:Connect(function()
+    Main.Visible = false
 end)
 
--- Abrir e fechar
-local function toggleMenu()
-    main.Visible = not main.Visible
-end
-
-open.MouseButton1Click:Connect(toggleMenu)
-
-close.MouseButton1Click:Connect(function()
-    main.Visible = false
-end)
+--// TECLA Z
 
 UIS.InputBegan:Connect(function(input, processed)
-    if not processed and input.KeyCode == Enum.KeyCode.Z then
-        toggleMenu()
+    if processed then return end
+
+    if input.KeyCode == Enum.KeyCode.Z then
+        Main.Visible = not Main.Visible
     end
 end)
 
--- Arrastar painel
+--// ARRASTAR MENU
+
 local dragging = false
 local dragStart
 local startPosition
 
-header.InputBegan:Connect(function(input)
+Header.InputBegan:Connect(function(input)
     if input.UserInputType == Enum.UserInputType.MouseButton1 then
         dragging = true
         dragStart = input.Position
-        startPosition = main.Position
+        startPosition = Main.Position
     end
 end)
 
@@ -306,7 +322,7 @@ UIS.InputChanged:Connect(function(input)
     if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
         local delta = input.Position - dragStart
 
-        main.Position = UDim2.new(
+        Main.Position = UDim2.new(
             startPosition.X.Scale,
             startPosition.X.Offset + delta.X,
             startPosition.Y.Scale,
@@ -322,4 +338,3 @@ UIS.InputEnded:Connect(function(input)
 end)
 
 showPage("ESP")
-print("ZYON HUB V2 iniciado!")
