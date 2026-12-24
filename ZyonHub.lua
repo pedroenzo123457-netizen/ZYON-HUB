@@ -1,4 +1,3 @@
-
 --// ZYON HUB | MENU + PLAYER VISUALS
 --// LocalScript em StarterPlayer > StarterPlayerScripts
 --// Para experiência própria no Roblox Studio
@@ -207,37 +206,34 @@ UIS.InputEnded:Connect(function(input)
     end
 end)
 
--- PLAYER VISUALS
+-- PLAYER MANAGEMENT
 local tracked = {}
 local playerConnections = {}
+local characterConnections = {}
 
 local function removeVisual(player)
     local data = tracked[player]
     if not data then return end
 
-    if data.highlight then
-        data.highlight:Destroy()
-    end
-
-    if data.billboard then
-        data.billboard:Destroy()
+    for _, object in pairs(data) do
+        if typeof(object) == "Instance" and object.Parent then
+            object:Destroy()
+        end
     end
 
     tracked[player] = nil
 end
 
 local function createVisual(player, character)
-    if player == LP then return end
+    if player == LP or player.Character ~= character then
+        return
+    end
 
     removeVisual(player)
 
     local root = character:WaitForChild("HumanoidRootPart", 10)
 
-    if not root or not character.Parent then
-        return
-    end
-
-    if player.Character ~= character then
+    if not root or not root.Parent or player.Character ~= character then
         return
     end
 
@@ -257,23 +253,23 @@ local function createVisual(player, character)
     billboard.AlwaysOnTop = false
     billboard.Parent = gui
 
-    local name = Instance.new("TextLabel")
-    name.Size = UDim2.new(1, 0, 0, 28)
-    name.BackgroundTransparency = 1
-    name.Text = player.DisplayName
-    name.TextColor3 = Color3.new(1, 1, 1)
-    name.TextStrokeTransparency = 0
-    name.TextScaled = true
-    name.Parent = billboard
+    local nameLabel = Instance.new("TextLabel")
+    nameLabel.Size = UDim2.new(1, 0, 0, 28)
+    nameLabel.BackgroundTransparency = 1
+    nameLabel.Text = player.DisplayName
+    nameLabel.TextColor3 = Color3.new(1, 1, 1)
+    nameLabel.TextStrokeTransparency = 0
+    nameLabel.TextScaled = true
+    nameLabel.Parent = billboard
 
-    local distance = Instance.new("TextLabel")
-    distance.Position = UDim2.fromOffset(0, 30)
-    distance.Size = UDim2.new(1, 0, 0, 22)
-    distance.BackgroundTransparency = 1
-    distance.TextColor3 = Color3.new(1, 1, 1)
-    distance.TextStrokeTransparency = 0
-    distance.TextScaled = true
-    distance.Parent = billboard
+    local distanceLabel = Instance.new("TextLabel")
+    distanceLabel.Position = UDim2.fromOffset(0, 30)
+    distanceLabel.Size = UDim2.new(1, 0, 0, 22)
+    distanceLabel.BackgroundTransparency = 1
+    distanceLabel.TextColor3 = Color3.new(1, 1, 1)
+    distanceLabel.TextStrokeTransparency = 0
+    distanceLabel.TextScaled = true
+    distanceLabel.Parent = billboard
 
     local box = Instance.new("Frame")
     box.Size = UDim2.fromScale(1, 1)
@@ -285,14 +281,14 @@ local function createVisual(player, character)
     boxStroke.Parent = box
 
     tracked[player] = {
-        character = character,
-        root = root,
         highlight = highlight,
         billboard = billboard,
-        name = name,
-        distance = distance,
+        name = nameLabel,
+        distance = distanceLabel,
         box = box,
-        boxStroke = boxStroke
+        boxStroke = boxStroke,
+        root = root,
+        character = character
     }
 end
 
@@ -303,6 +299,10 @@ local function setupPlayer(player)
 
     playerConnections[player] = player.CharacterAdded:Connect(function(character)
         task.spawn(createVisual, player, character)
+    end)
+
+    characterConnections[player] = player.CharacterRemoving:Connect(function()
+        removeVisual(player)
     end)
 
     if player.Character then
@@ -317,18 +317,20 @@ local function removePlayer(player)
         playerConnections[player]:Disconnect()
         playerConnections[player] = nil
     end
+
+    if characterConnections[player] then
+        characterConnections[player]:Disconnect()
+        characterConnections[player] = nil
+    end
 end
 
--- Jogadores atuais
+-- Conectar eventos antes de consultar a lista atual
+Players.PlayerAdded:Connect(setupPlayer)
+Players.PlayerRemoving:Connect(removePlayer)
+
 for _, player in ipairs(Players:GetPlayers()) do
     setupPlayer(player)
 end
-
--- Novos jogadores
-Players.PlayerAdded:Connect(setupPlayer)
-
--- Jogadores que saíram
-Players.PlayerRemoving:Connect(removePlayer)
 
 -- Atualização visual
 RunService.RenderStepped:Connect(function()
@@ -352,9 +354,9 @@ RunService.RenderStepped:Connect(function()
         data.highlight.OutlineColor = c
 
         data.billboard.Enabled = active
-        data.name.Visible = Settings.Name
-        data.distance.Visible = Settings.Distance
-        data.box.Visible = Settings.Box
+        data.name.Visible = active and Settings.Name
+        data.distance.Visible = active and Settings.Distance
+        data.box.Visible = active and Settings.Box
         data.boxStroke.Color = c
 
         if myRoot then
