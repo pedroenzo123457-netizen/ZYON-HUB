@@ -8,9 +8,16 @@ local CoreGui = game:GetService("CoreGui")
 local LocalPlayer = Players.LocalPlayer
 
 -- ============================================================
--- ANTI-BAN (só __namecall)
+-- ANTI-BAN / ANTI-KICK (agressivo — 4 camadas)
 -- ============================================================
-local ANTI = { enabled = true, kickBlocked = 0, banBlocked = 0 }
+local ANTI = {
+    enabled = true,
+    kickBlocked = 0,
+    banBlocked = 0,
+    lastKick = nil,
+    reconnectAttempts = 0,
+    maxReconnect = 3,
+}
 
 local function dec(s)
     local out = {}
@@ -21,36 +28,92 @@ end
 local KICK_STR = dec("kciK")
 local BAN_STR  = dec("naB")
 
-local oldNamecallRef = nil
-local namecallHook = nil
-
-local function installAnti()
-    if namecallHook then return end
-    pcall(function()
-        oldNamecallRef = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
-            local method = getnamecallmethod()
-            if not checkcaller() then
-                if method == KICK_STR then
-                    if ANTI.enabled then ANTI.kickBlocked += 1; return nil end
-                elseif method == BAN_STR then
-                    if ANTI.enabled then ANTI.banBlocked += 1; return nil end
-                end
+-- hook 1: __namecall — cancela Kick/Ban via remote
+pcall(function()
+    local oldNamecall
+    oldNamecall = hookmetamethod(game, "__namecall", newcclosure(function(self, ...)
+        local method = getnamecallmethod()
+        if not checkcaller() then
+            if method == KICK_STR and ANTI.enabled then
+                ANTI.kickBlocked += 1
+                ANTI.lastKick = {name = "Kick", reason = tostring(select(1, ...)), time = tick()}
+                print("[Zyon] ANTI-KICK: bloqueou Kick via remote. Motivo:", tostring(select(1, ...)))
+                return nil
             end
-            return oldNamecallRef(self, ...)
-        end))
-        namecallHook = true
+            if method == BAN_STR and ANTI.enabled then
+                ANTI.banBlocked += 1
+                print("[Zyon] ANTI-KICK: bloqueou Ban via remote.")
+                return nil
+            end
+        end
+        return oldNamecall(self, ...)
+    end))
+end)
+
+-- hook 2: mt.__index — intercepta player.Kick / player.Ban direto
+pcall(function()
+    local mt = getrawmetatable(game)
+    local oldIndex = mt.__index
+    setreadonly(mt, false)
+    mt.__index = newcclosure(function(self, key)
+        if ANTI.enabled and self == LocalPlayer then
+            if key == KICK_STR then
+                ANTI.kickBlocked += 1
+                ANTI.lastKick = {name = "Kick", reason = "direct", time = tick()}
+                print("[Zyon] ANTI-KICK: bloqueou player.Kick direto.")
+                return function() end
+            end
+            if key == BAN_STR then
+                ANTI.banBlocked += 1
+                print("[Zyon] ANTI-KICK: bloqueou player.Ban direto.")
+                return function() end
+            end
+        end
+        return oldIndex(self, key)
     end)
+    setreadonly(mt, true)
+end)
+
+-- hook 3: PlayerRemoving — detecta kick e tenta reconectar
+pcall(function()
+    Players.PlayerRemoving:Connect(function(plr)
+        if plr == LocalPlayer and ANTI.enabled then
+            print("[Zyon] ANTI-KICK: PlayerRemoving detectado — tentando reconectar...")
+            if ANTI.reconnectAttempts < ANTI.maxReconnect then
+                ANTI.reconnectAttempts += 1
+                task.wait(1)
+                pcall(function()
+                    game:GetService("TeleportService"):Teleport(game.PlaceId, LocalPlayer)
+                end)
+            end
+        end
+    end)
+end)
+
+-- hook 4: monitora avisos de kick/ban no console
+pcall(function()
+    local oldWarn = warn
+    warn = function(...)
+        local args = {...}
+        local msg = table.concat(args, " ")
+        local lower = string.lower(msg)
+        if lower:find("kick") or lower:find("ban") then
+            ANTI.lastKick = {msg = msg, time = tick()}
+            print("[Zyon] ANTI-KICK: aviso detectado:", msg)
+        end
+        return oldWarn(...)
+    end
+end)
+
+local function wipeGlobals()
+    for k in pairs(getgenv()) do
+        if type(k) == "string" and (k:find("Zyon") or k:find("ESP") or k:find("AIM")) then
+            getgenv()[k] = nil
+        end
+    end
 end
 
-local function uninstallAnti()
-    if not namecallHook then return end
-    pcall(function()
-        hookmetamethod(game, "__namecall", oldNamecallRef)
-    end)
-    namecallHook = false
-end
-
-installAnti()
+getgenv().zyon_anti = ANTI
 
 -- ============================================================
 -- PALETA
@@ -122,7 +185,7 @@ ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = CoreGui
 
 -- ============================================================
--- BOTÃO FLUTUANTE "Z" (lado esquerdo, meio da tela)
+-- BOTÃO FLUTUANTE Z
 -- ============================================================
 local FloatBtn = Instance.new("TextButton")
 FloatBtn.Name = "ZyonFloat"
@@ -148,7 +211,6 @@ FloatStroke.Thickness = 2
 FloatStroke.Transparency = 0.2
 FloatStroke.Parent = FloatBtn
 
--- brilho interno
 local FloatInner = Instance.new("Frame")
 FloatInner.Size = UDim2.new(0, 36, 0, 36)
 FloatInner.Position = UDim2.new(0.5, -18, 0.5, -18)
@@ -175,28 +237,19 @@ track(FloatBtn.MouseEnter:Connect(function()
     TweenService:Create(FloatStroke, TweenInfo.new(0.18), {Transparency = 0, Thickness = 3}):Play()
     TweenService:Create(FloatBtn, TweenInfo.new(0.18), {TextColor3 = Color3.fromRGB(230, 180, 255)}):Play()
 end))
-
 track(FloatBtn.MouseLeave:Connect(function()
     TweenService:Create(FloatBtn, TweenInfo.new(0.18), {BackgroundColor3 = PALETTE.floatBg}):Play()
     TweenService:Create(FloatStroke, TweenInfo.new(0.18), {Transparency = 0.2, Thickness = 2}):Play()
     TweenService:Create(FloatBtn, TweenInfo.new(0.18), {TextColor3 = PALETTE.floatEdge}):Play()
 end))
 
-track(FloatBtn.MouseButton1Down:Connect(function()
-    TweenService:Create(FloatBtn, TweenInfo.new(0.08), {Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(0, 19, 0.5, -23)}):Play()
-end))
-
-track(FloatBtn.MouseButton1Up:Connect(function()
-    TweenService:Create(FloatBtn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 52, 0, 52), Position = UDim2.new(0, 16, 0.5, -26)}):Play()
-end))
-
 -- ============================================================
--- PAINEL (começa escondido)
+-- PAINEL
 -- ============================================================
 local Main = Instance.new("Frame")
 Main.Name = "Main"
-Main.Size = UDim2.new(0, 420, 0, 720)
-Main.Position = UDim2.new(0.5, -210, 0.5, -360)
+Main.Size = UDim2.new(0, 420, 0, 700)
+Main.Position = UDim2.new(0.5, -210, 0.5, -350)
 Main.BackgroundColor3 = PALETTE.bg
 Main.BorderSizePixel = 0
 Main.ClipsDescendants = true
@@ -466,9 +519,7 @@ local function makeToggle(text, order, callback)
         applyVisual(newState)
         if callback then
             local ok, err = pcall(callback, newState)
-            if not ok then
-                print("[Zyon] ERRO no callback de '" .. text .. "':", err)
-            end
+            if not ok then print("[Zyon] ERRO toggle '" .. text .. "':", err) end
         end
     end))
 
@@ -742,7 +793,10 @@ end
 local function getTargetPart(plr)
     local char = plr and plr.Character
     if not char then return nil end
-    return char:FindFirstChild("Head") or char:FindFirstChild("HumanoidRootPart")
+    return char:FindFirstChild("Head")
+        or char:FindFirstChild("UpperTorso")
+        or char:FindFirstChild("Torso")
+        or char:FindFirstChild("HumanoidRootPart")
 end
 
 local function ensureLockHud()
@@ -811,11 +865,11 @@ local function findEnemyInFOV(ignorePlayer)
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LocalPlayer and plr ~= ignorePlayer and not isTeammate(plr) then
             local char = plr.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             local part = getTargetPart(plr)
-            if part and hum and hum.Health > 0 and hrp then
-                if (hrp.Position - camPos).Magnitude <= AIM.maxDist then
+            if part and hum and hum.Health > 0 then
+                local d3 = (part.Position - camPos).Magnitude
+                if d3 <= AIM.maxDist then
                     local sp, on = cam:WorldToViewportPoint(part.Position)
                     if on and sp.Z > 0 then
                         local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
@@ -945,7 +999,7 @@ local function setAimbot(on)
     AIM.enabled = on
     if on then
         if not AIM.conn then
-            RunService:BindToRenderStep("ZyonAim", Enum.RenderPriority.Camera.Value + 1, aimStep)
+            RunService:BindToRenderStep("ZyonAim", Enum.RenderPriority.Camera.Value + 100, aimStep)
             AIM.conn = true
         end
         if not AIM.fovCircle then
@@ -1011,7 +1065,7 @@ track(UserInputService.InputBegan:Connect(function(input, gpe)
 end))
 
 -- ============================================================
--- ABRIR / FECHAR PAINEL (botão flutuante Z)
+-- ABRIR / FECHAR PAINEL
 -- ============================================================
 local function setPanelVisible(v)
     panelVisible = v
@@ -1021,7 +1075,7 @@ local function setPanelVisible(v)
     end
     if v then
         TweenService:Create(Main, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
-            Size = UDim2.new(0, 420, 0, 720),
+            Size = UDim2.new(0, 420, 0, 700),
         }):Play()
     end
 end
@@ -1035,46 +1089,28 @@ end))
 -- OPÇÕES
 -- ============================================================
 makeSection("ESP", 1)
-
 makeToggle("ESP Jogadores", 2, function(state) setESP(state) end)
-
 makeToggle("Team Check (aliado verde)", 3, function(state)
     ESP.teamCheck = state
     AIM.teamCheck = state
 end)
-
-makeToggle("ESP só inimigo (esconde aliado)", 4, function(state)
-    ESP.onlyEnemy = state
-end)
-
-makeSlider("Distância do ESP (studs)", 5, 50, 1000, 200, function(v)
-    ESP.maxDist = v
-end)
+makeToggle("ESP só inimigo (esconde aliado)", 4, function(state) ESP.onlyEnemy = state end)
+makeSlider("Distância do ESP (studs)", 5, 50, 1000, 200, function(v) ESP.maxDist = v end)
 
 makeSection("Aimbot", 6)
-
 makeToggle("Aimbot", 7, function(state) setAimbot(state) end)
-
 makeToggle("Auto-lock (sem clique)", 8, function(state)
     AIM.autoLock = state
     if not state then releaseLock() end
 end)
-
-makeToggle("Wall check (não trava em parede)", 9, function(state)
-    AIM.wallCheck = state
-end)
-
+makeToggle("Wall check (não trava em parede)", 9, function(state) AIM.wallCheck = state end)
 makeSlider("Distância do Aimbot (studs)", 10, 50, 1000, 500, function(v) AIM.maxDist = v end)
-
 makeSlider("FOV (pixels)", 11, 30, 400, 150, function(v) AIM.fov = v end)
-
 makeSlider("Suavização (0 = instantâneo)", 12, 0, 100, 25, function(v) AIM.smoothness = v / 100 end)
-
 makeSlider("Predição (ms à frente)", 13, 0, 300, 100, function(v) AIM.prediction = v / 1000 end)
 
 makeSection("Proteção", 14)
-
-makeToggle("Anti-Ban", 15, function(state) ANTI.enabled = state end)
+makeToggle("Anti-Ban / Anti-Kick", 15, function(state) ANTI.enabled = state end)
 
 -- ============================================================
 -- UNLOAD
@@ -1092,8 +1128,6 @@ local function unloadAll()
     end
     connections = {}
 
-    uninstallAnti()
-
     clearESP()
     if AIM.fovCircle then
         pcall(function() AIM.fovCircle:Remove() end)
@@ -1104,6 +1138,7 @@ local function unloadAll()
         AIM.lockHud = nil
     end
 
+    pcall(function() wipeGlobals() end)
     pcall(function() ScreenGui:Destroy() end)
     print("[Zyon] unload completo")
 end
@@ -1142,4 +1177,4 @@ track(UserInputService.InputChanged:Connect(function(input)
     end
 end))
 
-print("[Zyon] hub carregado — TROCA TROCA RJ FPS")
+print("[Zyon] hub carregado — TROCA TROCA RJ FPS (anti-kick agressivo)")
