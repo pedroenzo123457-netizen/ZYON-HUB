@@ -1,6 +1,7 @@
 -- language: Luau, executor: Solara (PC), target: Roblox TROCA TROCA - RJ FPS
 local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 local CoreGui = game:GetService("CoreGui")
 
@@ -66,6 +67,8 @@ local PALETTE = {
     danger    = Color3.fromRGB(255, 80, 120),
     team      = Color3.fromRGB(80, 255, 120),
     off       = Color3.fromRGB(40, 28, 60),
+    floatBg   = Color3.fromRGB(10, 8, 14),
+    floatEdge = Color3.fromRGB(150, 80, 255),
 }
 
 -- ============================================================
@@ -74,6 +77,7 @@ local PALETTE = {
 local ESP = {
     enabled = false,
     teamCheck = true,
+    onlyEnemy = false,
     maxDist = 200,
     cache = {},
     conn = nil,
@@ -86,6 +90,7 @@ local AIM = {
     autoLock = true,
     wallCheck = true,
     fov = 150,
+    maxDist = 500,
     smoothness = 0.25,
     prediction = 0.10,
     lockedPlayer = nil,
@@ -97,6 +102,7 @@ local AIM = {
 
 local UNLOADED = false
 local connections = {}
+local panelVisible = false
 
 local function track(conn)
     table.insert(connections, conn)
@@ -115,12 +121,86 @@ ScreenGui.ResetOnSpawn = false
 ScreenGui.ZIndexBehavior = Enum.ZIndexBehavior.Sibling
 ScreenGui.Parent = CoreGui
 
+-- ============================================================
+-- BOTÃO FLUTUANTE "Z" (lado esquerdo, meio da tela)
+-- ============================================================
+local FloatBtn = Instance.new("TextButton")
+FloatBtn.Name = "ZyonFloat"
+FloatBtn.Size = UDim2.new(0, 52, 0, 52)
+FloatBtn.Position = UDim2.new(0, 16, 0.5, -26)
+FloatBtn.BackgroundColor3 = PALETTE.floatBg
+FloatBtn.BorderSizePixel = 0
+FloatBtn.Text = "Z"
+FloatBtn.Font = Enum.Font.GothamBlack
+FloatBtn.TextSize = 28
+FloatBtn.TextColor3 = PALETTE.floatEdge
+FloatBtn.AutoButtonColor = false
+FloatBtn.ZIndex = 10
+FloatBtn.Parent = ScreenGui
+
+local FloatCorner = Instance.new("UICorner")
+FloatCorner.CornerRadius = UDim.new(1, 0)
+FloatCorner.Parent = FloatBtn
+
+local FloatStroke = Instance.new("UIStroke")
+FloatStroke.Color = PALETTE.floatEdge
+FloatStroke.Thickness = 2
+FloatStroke.Transparency = 0.2
+FloatStroke.Parent = FloatBtn
+
+-- brilho interno
+local FloatInner = Instance.new("Frame")
+FloatInner.Size = UDim2.new(0, 36, 0, 36)
+FloatInner.Position = UDim2.new(0.5, -18, 0.5, -18)
+FloatInner.BackgroundColor3 = Color3.fromRGB(30, 16, 50)
+FloatInner.BackgroundTransparency = 0.4
+FloatInner.BorderSizePixel = 0
+FloatInner.ZIndex = 11
+FloatInner.Parent = FloatBtn
+
+local FloatInnerCorner = Instance.new("UICorner")
+FloatInnerCorner.CornerRadius = UDim.new(1, 0)
+FloatInnerCorner.Parent = FloatInner
+
+local FloatGrad = Instance.new("UIGradient")
+FloatGrad.Color = ColorSequence.new({
+    ColorSequenceKeypoint.new(0, Color3.fromRGB(150, 80, 255)),
+    ColorSequenceKeypoint.new(1, Color3.fromRGB(90, 40, 160)),
+})
+FloatGrad.Rotation = 90
+FloatGrad.Parent = FloatInner
+
+track(FloatBtn.MouseEnter:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.18), {BackgroundColor3 = Color3.fromRGB(24, 14, 40)}):Play()
+    TweenService:Create(FloatStroke, TweenInfo.new(0.18), {Transparency = 0, Thickness = 3}):Play()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.18), {TextColor3 = Color3.fromRGB(230, 180, 255)}):Play()
+end))
+
+track(FloatBtn.MouseLeave:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.18), {BackgroundColor3 = PALETTE.floatBg}):Play()
+    TweenService:Create(FloatStroke, TweenInfo.new(0.18), {Transparency = 0.2, Thickness = 2}):Play()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.18), {TextColor3 = PALETTE.floatEdge}):Play()
+end))
+
+track(FloatBtn.MouseButton1Down:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.08), {Size = UDim2.new(0, 46, 0, 46), Position = UDim2.new(0, 19, 0.5, -23)}):Play()
+end))
+
+track(FloatBtn.MouseButton1Up:Connect(function()
+    TweenService:Create(FloatBtn, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {Size = UDim2.new(0, 52, 0, 52), Position = UDim2.new(0, 16, 0.5, -26)}):Play()
+end))
+
+-- ============================================================
+-- PAINEL (começa escondido)
+-- ============================================================
 local Main = Instance.new("Frame")
-Main.Size = UDim2.new(0, 420, 0, 660)
-Main.Position = UDim2.new(0.5, -210, 0.5, -330)
+Main.Name = "Main"
+Main.Size = UDim2.new(0, 420, 0, 720)
+Main.Position = UDim2.new(0.5, -210, 0.5, -360)
 Main.BackgroundColor3 = PALETTE.bg
 Main.BorderSizePixel = 0
 Main.ClipsDescendants = true
+Main.Visible = false
 Main.Parent = ScreenGui
 
 local MainCorner = Instance.new("UICorner")
@@ -520,7 +600,7 @@ local function isTeammate(plr)
 end
 
 -- ============================================================
--- ESP (aliado verde, inimigo vermelho)
+-- ESP
 -- ============================================================
 local function createESPObjects()
     local box = Drawing.new("Square")
@@ -571,62 +651,68 @@ local function updateESP()
 
     for _, plr in ipairs(Players:GetPlayers()) do
         if plr ~= LocalPlayer then
-            local char = plr.Character
-            local hrp = char and char:FindFirstChild("HumanoidRootPart")
-            local hum = char and char:FindFirstChildOfClass("Humanoid")
-            local objs = ESP.cache[plr]
+            local isTeam = ESP.teamCheck and isTeammate(plr)
+            if not (ESP.onlyEnemy and isTeam) then
+                local char = plr.Character
+                local hrp = char and char:FindFirstChild("HumanoidRootPart")
+                local hum = char and char:FindFirstChildOfClass("Humanoid")
+                local objs = ESP.cache[plr]
 
-            if hrp and hum and hum.Health > 0 and (hrp.Position - camPos).Magnitude <= ESP.maxDist then
-                local rootPos = hrp.Position
-                local screenPos, onScreen = cam:WorldToViewportPoint(rootPos)
+                if hrp and hum and hum.Health > 0 and (hrp.Position - camPos).Magnitude <= ESP.maxDist then
+                    local rootPos = hrp.Position
+                    local screenPos, onScreen = cam:WorldToViewportPoint(rootPos)
 
-                if onScreen and screenPos.Z > 0 then
-                    if not objs then
-                        objs = createESPObjects()
-                        ESP.cache[plr] = objs
+                    if onScreen and screenPos.Z > 0 then
+                        if not objs then
+                            objs = createESPObjects()
+                            ESP.cache[plr] = objs
+                        end
+
+                        local headPos = cam:WorldToViewportPoint(rootPos + Vector3.new(0, 3, 0))
+                        local footPos = cam:WorldToViewportPoint(rootPos - Vector3.new(0, 3, 0))
+
+                        local boxHeight = math.abs(headPos.Y - footPos.Y)
+                        local boxWidth = boxHeight * 0.55
+                        local boxTop = headPos.Y
+                        local boxLeft = screenPos.X - boxWidth / 2
+
+                        local color = isTeam and PALETTE.team or PALETTE.danger
+
+                        objs.box.Size = Vector2.new(boxWidth, boxHeight)
+                        objs.box.Position = Vector2.new(boxLeft, boxTop)
+                        objs.box.Color = color
+                        objs.box.Visible = true
+
+                        objs.name.Text = plr.Name .. (isTeam and " [TEAM]" or "")
+                        objs.name.Position = Vector2.new(screenPos.X, boxTop - 15)
+                        objs.name.Color = color
+                        objs.name.Visible = true
+
+                        objs.dist.Text = string.format("%d", math.floor((rootPos - camPos).Magnitude))
+                        objs.dist.Position = Vector2.new(screenPos.X, boxTop + boxHeight + 2)
+                        objs.dist.Color = color
+                        objs.dist.Visible = true
+
+                        local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
+                        objs.healthBg.Size = Vector2.new(3, boxHeight)
+                        objs.healthBg.Position = Vector2.new(boxLeft - 6, boxTop)
+                        objs.healthBg.Visible = true
+                        objs.healthFg.Size = Vector2.new(3, boxHeight * pct)
+                        objs.healthFg.Position = Vector2.new(boxLeft - 6, boxTop + boxHeight * (1 - pct))
+                        objs.healthFg.Color = Color3.fromRGB(255 * (1 - pct), 220 * pct + 80 * (1 - pct), 100)
+                        objs.healthFg.Visible = true
+                    elseif objs then
+                        for _, o in pairs(objs) do
+                            if o.Visible ~= nil then o.Visible = false end
+                        end
                     end
-
-                    local headPos = cam:WorldToViewportPoint(rootPos + Vector3.new(0, 3, 0))
-                    local footPos = cam:WorldToViewportPoint(rootPos - Vector3.new(0, 3, 0))
-
-                    local boxHeight = math.abs(headPos.Y - footPos.Y)
-                    local boxWidth = boxHeight * 0.55
-                    local boxTop = headPos.Y
-                    local boxLeft = screenPos.X - boxWidth / 2
-
-                    local isTeam = ESP.teamCheck and isTeammate(plr)
-                    local color = isTeam and PALETTE.team or PALETTE.danger
-
-                    objs.box.Size = Vector2.new(boxWidth, boxHeight)
-                    objs.box.Position = Vector2.new(boxLeft, boxTop)
-                    objs.box.Color = color
-                    objs.box.Visible = true
-
-                    objs.name.Text = plr.Name .. (isTeam and " [TEAM]" or "")
-                    objs.name.Position = Vector2.new(screenPos.X, boxTop - 15)
-                    objs.name.Color = color
-                    objs.name.Visible = true
-
-                    objs.dist.Text = string.format("%d", math.floor((rootPos - camPos).Magnitude))
-                    objs.dist.Position = Vector2.new(screenPos.X, boxTop + boxHeight + 2)
-                    objs.dist.Color = color
-                    objs.dist.Visible = true
-
-                    local pct = math.clamp(hum.Health / hum.MaxHealth, 0, 1)
-                    objs.healthBg.Size = Vector2.new(3, boxHeight)
-                    objs.healthBg.Position = Vector2.new(boxLeft - 6, boxTop)
-                    objs.healthBg.Visible = true
-                    objs.healthFg.Size = Vector2.new(3, boxHeight * pct)
-                    objs.healthFg.Position = Vector2.new(boxLeft - 6, boxTop + boxHeight * (1 - pct))
-                    objs.healthFg.Color = Color3.fromRGB(255 * (1 - pct), 220 * pct + 80 * (1 - pct), 100)
-                    objs.healthFg.Visible = true
                 elseif objs then
                     for _, o in pairs(objs) do
                         if o.Visible ~= nil then o.Visible = false end
                     end
                 end
-            elseif objs then
-                for _, o in pairs(objs) do
+            elseif ESP.cache[plr] then
+                for _, o in pairs(ESP.cache[plr]) do
                     if o.Visible ~= nil then o.Visible = false end
                 end
             end
@@ -651,7 +737,7 @@ local function setESP(on)
 end
 
 -- ============================================================
--- AIMBOT (auto-lock + wall check + auto-switch)
+-- AIMBOT
 -- ============================================================
 local function getTargetPart(plr)
     local char = plr and plr.Character
@@ -708,7 +794,7 @@ local function aimTargetValid()
     local cam = workspace.CurrentCamera
     if cam then
         local d = (part.Position - cam.CFrame.Position).Magnitude
-        if d > 600 then return false end
+        if d > AIM.maxDist then return false end
     end
     if AIM.wallCheck and not hasLineOfSight(part) then return false end
     return true
@@ -729,7 +815,7 @@ local function findEnemyInFOV(ignorePlayer)
             local hum = char and char:FindFirstChildOfClass("Humanoid")
             local part = getTargetPart(plr)
             if part and hum and hum.Health > 0 and hrp then
-                if (hrp.Position - camPos).Magnitude <= 500 then
+                if (hrp.Position - camPos).Magnitude <= AIM.maxDist then
                     local sp, on = cam:WorldToViewportPoint(part.Position)
                     if on and sp.Z > 0 then
                         local d = (Vector2.new(sp.X, sp.Y) - center).Magnitude
@@ -925,6 +1011,27 @@ track(UserInputService.InputBegan:Connect(function(input, gpe)
 end))
 
 -- ============================================================
+-- ABRIR / FECHAR PAINEL (botão flutuante Z)
+-- ============================================================
+local function setPanelVisible(v)
+    panelVisible = v
+    Main.Visible = v
+    if AIM.lockHud then
+        AIM.lockHud.Visible = v and AIM.lockedPlayer ~= nil or false
+    end
+    if v then
+        TweenService:Create(Main, TweenInfo.new(0.18, Enum.EasingStyle.Back, Enum.EasingDirection.Out), {
+            Size = UDim2.new(0, 420, 0, 720),
+        }):Play()
+    end
+end
+
+track(FloatBtn.MouseButton1Click:Connect(function()
+    setPanelVisible(not panelVisible)
+    print("[Zyon] painel", panelVisible and "aberto" or "fechado")
+end))
+
+-- ============================================================
 -- OPÇÕES
 -- ============================================================
 makeSection("ESP", 1)
@@ -936,28 +1043,38 @@ makeToggle("Team Check (aliado verde)", 3, function(state)
     AIM.teamCheck = state
 end)
 
-makeSection("Aimbot", 4)
+makeToggle("ESP só inimigo (esconde aliado)", 4, function(state)
+    ESP.onlyEnemy = state
+end)
 
-makeToggle("Aimbot", 5, function(state) setAimbot(state) end)
+makeSlider("Distância do ESP (studs)", 5, 50, 1000, 200, function(v)
+    ESP.maxDist = v
+end)
 
-makeToggle("Auto-lock (sem clique)", 6, function(state)
+makeSection("Aimbot", 6)
+
+makeToggle("Aimbot", 7, function(state) setAimbot(state) end)
+
+makeToggle("Auto-lock (sem clique)", 8, function(state)
     AIM.autoLock = state
     if not state then releaseLock() end
 end)
 
-makeToggle("Wall check (não trava em parede)", 7, function(state)
+makeToggle("Wall check (não trava em parede)", 9, function(state)
     AIM.wallCheck = state
 end)
 
-makeSlider("FOV (pixels)", 8, 30, 400, 150, function(v) AIM.fov = v end)
+makeSlider("Distância do Aimbot (studs)", 10, 50, 1000, 500, function(v) AIM.maxDist = v end)
 
-makeSlider("Suavização (0 = instantâneo)", 9, 0, 100, 25, function(v) AIM.smoothness = v / 100 end)
+makeSlider("FOV (pixels)", 11, 30, 400, 150, function(v) AIM.fov = v end)
 
-makeSlider("Predição (ms à frente)", 10, 0, 300, 100, function(v) AIM.prediction = v / 1000 end)
+makeSlider("Suavização (0 = instantâneo)", 12, 0, 100, 25, function(v) AIM.smoothness = v / 100 end)
 
-makeSection("Proteção", 11)
+makeSlider("Predição (ms à frente)", 13, 0, 300, 100, function(v) AIM.prediction = v / 1000 end)
 
-makeToggle("Anti-Ban", 12, function(state) ANTI.enabled = state end)
+makeSection("Proteção", 14)
+
+makeToggle("Anti-Ban", 15, function(state) ANTI.enabled = state end)
 
 -- ============================================================
 -- UNLOAD
@@ -997,7 +1114,7 @@ track(CloseBtn.MouseButton1Click:Connect(function() unloadAll() end))
 track(UserInputService.InputBegan:Connect(function(input, gpe)
     if UNLOADED or gpe then return end
     if input.KeyCode == Enum.KeyCode.RightShift then
-        Main.Visible = not Main.Visible
+        setPanelVisible(not panelVisible)
     end
 end))
 
